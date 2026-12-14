@@ -339,10 +339,19 @@ plugin window's control point:
   what pops the GTK approve dialog + sudo prompt for queued connections.
   A gated plugin window without a terminal section can never approve — its
   connections stall forever.
-- **The window is self-owned.** A plugin window stamps
-  `TERM9_OWNER=<its own pid>` so an ancestor window's close-child-windows
-  (`Ctrl+Shift+B`) cannot reach it; windows spawned from its terminal
-  section chain under the plugin window instead of the spawning window.
+- **The window is self-owned.** Launch it with `TERM9_OWNER` removed from
+  the environment (`env -u TERM9_OWNER`) — `/proc/pid/environ` is exec-time,
+  so no in-process `setenv` can un-stamp it — and stamp
+  `TERM9_OWNER=<window pid>` into the embedded pane's spawn env. Then an
+  ancestor window's close-child-windows (`Ctrl+Shift+B`) cannot reach the
+  plugin window, while windows spawned from its terminal section chain
+  under the plugin window.
+- **The window's whole tree joins the pane cgroup.** The pane rc's join
+  script needs to know which pane the window starts in — export the
+  window's current `/proc/self/cgroup` leaf as `TERMINAL9_PANE_HANDOFF`
+  when spawning the terminal section. Do not discover it by walking PPIDs:
+  the window daemonizes (ppid 1) and the walk finds nothing, leaving
+  subprocesses stranded in the spawning pane's gate.
 - **The pane carries posture.** `TERMINAL9_PANE_PRIVATE`/`GATE` reach the
   pane env through it and propagate to windows spawned inside.
 
