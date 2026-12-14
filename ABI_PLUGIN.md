@@ -325,6 +325,30 @@ If the module embeds a terminal pane, honor the flag app-side too:
 scrollback `0`, a `· private` title marker, no history writes.
 `putty-terminal9.c` is the reference implementation.
 
+## The terminal9 section is required
+
+Every plugin window must embed a terminal9 section — a terminal pane
+running the host's interactive shell under the network launcher. It is the
+plugin window's control point:
+
+- **The pane's gate owns the window's network.** The pane registers with
+  the broker; the join script in the pane rc moves the whole window tree
+  into the pane's cgroup, so the plugin section's connections go through
+  the terminal section's gate — not the spawning pane's.
+- **The pane hosts approvals.** The `launch` monitor living in the pane is
+  what pops the GTK approve dialog + sudo prompt for queued connections.
+  A gated plugin window without a terminal section can never approve — its
+  connections stall forever.
+- **The window is self-owned.** A plugin window stamps
+  `TERM9_OWNER=<its own pid>` so an ancestor window's close-child-windows
+  (`Ctrl+Shift+B`) cannot reach it; windows spawned from its terminal
+  section chain under the plugin window instead of the spawning window.
+- **The pane carries posture.** `TERMINAL9_PANE_PRIVATE`/`GATE` reach the
+  pane env through it and propagate to windows spawned inside.
+
+putty-terminal9.c, ssh-terminal-plugin.cpp, and clientweb-app.cpp are the
+reference implementations (`spawn_control_shell` + self-owner stamping).
+
 ## Part 3 — The launcher + module pattern (what real plugins do)
 
 ClientWeb, putty-terminal9, and ssh-terminal9 all ship the same shape:
